@@ -13,7 +13,7 @@ ifc:WallContainmentRule
         sh:class ifc:IfcSpatialStructureElement ;
         sh:minCount 1 ;
         sh:maxCount 1 ;
-        sh:message "Paredes devem estar contidas em exatamente uma estrutura espacial (andar/edifício)" ;
+        sh:message "CRITICO: Paredes devem estar contidas em exatamente uma estrutura espacial (andar/edifício)" ;
     ] .
 
 # Regra 2: Portas devem ser instaladas em paredes
@@ -24,7 +24,7 @@ ifc:DoorInstallationRule
         sh:path prop:FillsVoids ;
         sh:class ifc:IfcWall ;
         sh:minCount 1 ;
-        sh:message "Portas devem ser instaladas em paredes" ;
+        sh:message "AVISO: Portas devem ser instaladas em paredes" ;
     ] .
 
 # Regra 3: Pisos devem ter relações com edificações
@@ -35,7 +35,7 @@ ifc:SlabContainmentRule
         sh:path prop:ContainedInStructure ;
         sh:class ifc:IfcBuilding ;
         sh:minCount 1 ;
-        sh:message "Pisos devem estar contidos em edificações" ;
+        sh:message "AVISO: Pisos devem estar contidos em edificações" ;
     ] .
 
 # Regra 4: Relações espaciais devem ter tipos válidos
@@ -43,4 +43,4 @@ ifc:ValidRelationRule
     a sh:PropertyShape ;
     sh:path prop:RelatingSpace ;
     sh:class ifc:IfcSpace ;
-    sh:message "Elementos só podem relacionar-se com espaços válidos" .
+    sh:message "INFO: Elementos só podem relacionar-se com espaços válidos" .
