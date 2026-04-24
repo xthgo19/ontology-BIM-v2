@@ -37,7 +37,13 @@
 
         <div id="main-content" class="hidden">
             <section id="report-section" class="bg-white p-6 rounded-xl shadow-lg mb-6">
-                <h2 class="text-2xl font-semibold mb-4 text-gray-800">2. Relatório de Validação</h2>
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h2 class="text-2xl font-semibold text-gray-800">2. Relatório de Validação</h2>
+                    <div id="export-buttons" class="hidden flex gap-2">
+                        <button onclick="exportResults('csv')" class="flex items-center gap-1 text-sm bg-green-100 hover:bg-green-200 text-green-800 font-semibold px-3 py-1.5 rounded-lg">⬇ CSV</button>
+                        <button onclick="exportResults('pdf')" class="flex items-center gap-1 text-sm bg-red-100 hover:bg-red-200 text-red-800 font-semibold px-3 py-1.5 rounded-lg">⬇ PDF</button>
+                    </div>
+                </div>
                 <div id="report-content" class="space-y-4 max-h-96 overflow-y-auto pr-2"></div>
             </section>
 
@@ -93,6 +99,8 @@
         let network = null;
         let allNodes = new vis.DataSet();
         let allEdges = new vis.DataSet();
+        let currentResults = null;
+        let model3dData = [];
 
         const showStatus = (message, isError = false, isLoading = false) => {
             let content = '';
@@ -145,18 +153,43 @@
             });
         };
 
+        const exportResults = async (format) => {
+            if (!currentResults) return;
+            try {
+                const response = await fetch(`/api/export/${format}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ results: currentResults }),
+                });
+                if (!response.ok) throw new Error('Falha na exportação.');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `relatorio_validacao.${format}`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } catch (err) {
+                alert(`Erro ao exportar: ${err.message}`);
+            }
+        };
+
         uploadForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(uploadForm);
             showStatus('A validar e a processar o modelo...', false, true);
             validateBtn.disabled = true;
             mainContent.classList.add('hidden');
+            document.getElementById('export-buttons').classList.add('hidden');
             try {
                 const response = await fetch('/validate', { method: 'POST', body: formData });
-                const results = await response.json();
-                if (!response.ok) throw new Error(results.error || `Erro do servidor: ${response.status}`);
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || `Erro do servidor: ${response.status}`);
                 showStatus('Validação e carregamento concluídos!', false);
-                renderReport(results);
+                currentResults = data.validation;
+                model3dData = data.model3d || [];
+                renderReport(currentResults);
+                document.getElementById('export-buttons').classList.remove('hidden');
                 mainContent.classList.remove('hidden');
                 addChatMessage('Modelo validado e carregado. Pode fazer perguntas.', 'bot');
                 resetGraph();
