@@ -1,156 +1,230 @@
-# 🏗️ Assistente e Validador BIM Unificado
-## 📋 Visão Geral
-O nosso projeto ataca a dificuldade de validar e consultar modelos de construção (BIM) de forma eficiente e intuitiva. A solução é uma aplicação web que funciona como um assistente de engenharia virtual. Utiliza a biblioteca pyshacl para validar o modelo .ifc contra um conjunto de regras, a API do Ollama para gerar sugestões de correção inteligentes, e o spaCy para interpretar perguntas em linguagem natural, permitindo explorar o modelo através de um chatbot e uma visualização de grafo. A aplicação é desenvolvida em Python, utilizando Flask como backend e Apache Jena Fuseki como base de conhecimento.
+# Assistente e Validador BIM com IA
 
-## 🗺️ Mapa do Repositório
-app/: Contém todo o código-fonte da aplicação Flask.
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://python.org)
+[![Flask](https://img.shields.io/badge/Flask-3.0.3-000000?logo=flask)](https://flask.palletsprojects.com)
+[![SHACL](https://img.shields.io/badge/SHACL-pyshacl%200.30-6B21A8)](https://www.w3.org/TR/shacl/)
+[![Three.js](https://img.shields.io/badge/Three.js-r128-black?logo=three.js)](https://threejs.org)
+[![Tailwind](https://img.shields.io/badge/Tailwind-CSS-06B6D4?logo=tailwindcss)](https://tailwindcss.com)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![License](https://img.shields.io/badge/License-MIT-22C55E)](LICENSE)
 
-data/: Contém os ficheiros de dados, como as regras de validação da ontologia.
+Sistema web para **validação semântica, consulta inteligente e visualização 3D** de modelos BIM no formato IFC. Combina ontologias SHACL, grafos de conhecimento RDF, IA generativa local e renderização 3D no browser.
 
-nlu_model/: Pasta onde o modelo de NLU treinado é guardado.
+---
 
-uploads/: Pasta temporária para os ficheiros .ifc carregados pelos utilizadores.
+## Funcionalidades
 
-## 🧩 Módulos do Projeto
-Para detalhes específicos sobre cada parte do projeto, consulte o código-fonte nos seguintes módulos:
+| Funcionalidade | Descrição | Status |
+|---|---|---|
+| Validação SHACL com Severidade | Detecta violações com nível CRÍTICO / AVISO / INFO, ordena e agrupa | ✅ |
+| Sugestões de IA | LLM local (Gemma3) gera correções para conflitos críticos | ✅ |
+| Painel de Resumo | Contadores por nível de severidade no topo do relatório | ✅ |
+| Exportação PDF | Relatório formatado com tabelas coloridas por severidade (ReportLab) | ✅ |
+| Exportação CSV | Relatório em planilha para análise externa | ✅ |
+| Visualizador 3D | Renderização de IfcWall / IfcDoor / IfcSlab / IfcColumn com Three.js | ✅ |
+| Grafo de Conhecimento | Navegação visual de relações RDF com vis.js | ✅ |
+| Chatbot BIM | Consultas em linguagem natural ao modelo carregado | ✅ |
+| Construtor de Consultas | Interface visual para gerar perguntas SPARQL | ✅ |
+| Triple Store Fuseki | Persistência e consulta semântica via SPARQL | ✅ |
 
-Motor de Validação: app/services/validation_engine.py
+---
 
-Gestor da Base de Conhecimento: app/services/fuseki_manager.py
+## Stack Técnica
 
-Lógica do Chatbot: app/services/chatbot_logic.py
+| Camada | Tecnologias |
+|---|---|
+| **Backend** | Python 3.10+, Flask 3.0.3 |
+| **Processamento IFC** | ifcopenshell 0.8.2 |
+| **Validação Semântica** | pyshacl 0.30.1, rdflib 7.1.1 |
+| **NLP** | spaCy 3.7.5 (modelo treinado local) |
+| **Triple Store** | Apache Jena Fuseki (Docker) |
+| **IA Generativa** | Ollama + Gemma3:4b (Docker, local) |
+| **Exportação** | ReportLab 4.2.5 (PDF), csv stdlib (CSV) |
+| **Frontend** | Tailwind CSS, vis.js, Three.js r128 |
 
-## 🚀 Como Rodar
-Clone o repositório:
+---
 
-git clone <url-do-seu-repositorio-aqui>
+## Arquitetura
 
-Crie e ative um ambiente virtual:
+```
+┌──────────────────────────────────────────────────────────┐
+│                     Browser (SPA)                        │
+│   Tailwind CSS  ·  vis.js (Grafo)  ·  Three.js (3D)     │
+└────────────────────────┬─────────────────────────────────┘
+                         │ HTTP / JSON
+┌────────────────────────▼─────────────────────────────────┐
+│                   Flask Application                      │
+│                                                          │
+│  routes.py                                               │
+│  ├─ POST /validate       → validation_engine + model3d   │
+│  ├─ POST /ask            → chatbot_logic (NLU + SPARQL)  │
+│  ├─ GET  /api/full-graph → chatbot_logic                 │
+│  ├─ POST /api/export/csv → csv stdlib                    │
+│  └─ POST /api/export/pdf → reportlab                     │
+│                                                          │
+│  services/                                               │
+│  ├─ validation_engine.py  (SHACL · severidade · LLM)     │
+│  ├─ fuseki_manager.py     (IFC → RDF · Fuseki upload)    │
+│  └─ chatbot_logic.py      (NLU · SPARQL · grafo)         │
+└──────────┬──────────────────────────┬────────────────────┘
+           │ SPARQL / HTTP            │ REST API
+┌──────────▼──────────┐   ┌──────────▼──────────────────┐
+│  Apache Jena Fuseki │   │  Ollama  (Gemma3:4b)        │
+│  Triple Store RDF   │   │  Inferência LLM local       │
+│  :3030              │   │  :11434                     │
+└─────────────────────┘   └─────────────────────────────┘
+```
 
-## Cria um ambiente virtual chamado 'venv'
-python -m venv venv
+---
 
-## Ativa o ambiente virtual (no Windows)
-.\venv\Scripts\activate
+## Fluxo de Dados
 
-Instale as dependências:
+```
+Usuário faz upload de .ifc
+         │
+         ▼
+/validate (Flask)
+  ├─ validation_engine.validate_model()
+  │   ├─ IFC → RDF graph (ifcopenshell)
+  │   ├─ Carrega regras SHACL (ifc-ontology.ttl)
+  │   ├─ pyshacl.validate() com inferência RDFS
+  │   ├─ Detecta severidade (CRITICO/AVISO/INFO) pelo prefixo
+  │   ├─ Ordena: CRITICO primeiro
+  │   ├─ Chama LLM (Ollama) apenas para CRITICO
+  │   └─ Retorna [RESUMO, ...conflitos]
+  │
+  ├─ validation_engine.extract_3d_elements()
+  │   └─ Extrai posições IfcLocalPlacement → JSON
+  │
+  └─ fuseki_manager.convert_ifc_to_rdf() + upload_to_fuseki()
+      └─ Persiste modelo semântico no Fuseki
+
+Browser renderiza:
+  ├─ Cards coloridos por severidade + painel RESUMO
+  ├─ Botões ⬇ CSV / ⬇ PDF
+  ├─ Aba Grafo (vis.js, expansão por clique duplo)
+  └─ Aba Visualizador 3D (Three.js, órbita + seleção)
+```
+
+---
+
+## Estrutura do Projeto
+
+```
+ontology-BIM-v2/
+├── app/
+│   ├── __init__.py               # Inicialização Flask + logging
+│   ├── routes.py                 # Endpoints HTTP + export CSV/PDF
+│   ├── templates/
+│   │   └── index.html            # Interface SPA (Grafo + 3D + Chat)
+│   └── services/
+│       ├── validation_engine.py  # SHACL · severidade · LLM · 3D extract
+│       ├── fuseki_manager.py     # IFC → RDF · Fuseki upload · SPARQL
+│       └── chatbot_logic.py      # NLU spaCy · grafo bidirecional
+├── data/
+│   └── ifc-ontology.ttl          # Regras SHACL com prefixos de severidade
+├── nlu_model/                    # Modelo spaCy treinado (pt)
+├── uploads/                      # Armazenamento temporário de .ifc
+├── config.py                     # Configuração centralizada
+├── docker-compose.yml            # Fuseki + Ollama
+├── requirements.txt              # Dependências Python
+└── run.py                        # Ponto de entrada (porta 5001)
+```
+
+---
+
+## Setup
+
+### Pré-requisitos
+
+- Python 3.10+
+- Docker + Docker Compose
+- Git
+
+### 1. Clonar o repositório
+
+```bash
+git clone <url-do-repositorio>
+cd ontology-BIM-v2
+```
+
+### 2. Subir serviços Docker
+
+```bash
+docker compose up -d
+```
+
+Serviços iniciados:
+- **Fuseki** → `http://localhost:3030` (admin / admin123)
+- **Ollama** → `http://localhost:11434`
+
+### 3. Baixar modelo LLM (primeira vez)
+
+```bash
+docker exec -it $(docker ps -qf "name=ollama") ollama pull gemma3:4b
+```
+
+### 4. Criar ambiente virtual e instalar dependências
+
+```bash
+python -m venv .venv
+
+# Windows
+.venv\Scripts\activate
+# Linux / macOS
+source .venv/bin/activate
 
 pip install -r requirements.txt
+```
+
+### 5. Baixar modelo spaCy
+
+```bash
 python -m spacy download pt_core_news_sm
+```
 
-Treine o modelo de NLU:
+### 6. Criar dataset no Fuseki (primeira vez)
 
-python setup_nlu.py
+Acesse `http://localhost:3030`, faça login com `admin / admin123` e crie um dataset **Persistent** chamado `BIM_Knowledge_Base`.
 
-Inicie os serviços externos (Fuseki e Ollama):
+### 7. Iniciar a aplicação
 
-Certifique-se de que o Docker Desktop está a correr.
-
-Execute o Docker Compose para iniciar os contentores em segundo plano:
-
-docker-compose up -d
-
-Configure os serviços (apenas na primeira vez):
-
-Fuseki: Aceda a http://localhost:3030, faça login com nome:admin/senha:admin123 e crie um dataset "Persistent" chamado BIM_Knowledge_Base.
-
-Ollama: Execute no terminal docker exec -it ollama-server ollama pull gemma:2b.
-
-Execute o projeto:
-
-Com o ambiente virtual ativado, inicie o servidor Flask:
-
+```bash
 python run.py
+```
 
-Aceda à aplicação no seu navegador em http://127.0.0.1:5001.
+Acesse `http://localhost:5001` no browser.
 
-## 📊 Novas Funcionalidades
+---
 
-### Visualização de Grafo Completo
-Agora é possível visualizar o grafo completo da ontologia diretamente na aplicação. Isso oferece uma visão abrangente das relações entre os elementos do modelo BIM.
+## Variáveis de Ambiente
 
-### Expansão de Nós no Grafo
-Ao interagir com o grafo, os utilizadores podem expandir nós específicos para explorar suas conexões e propriedades de forma mais detalhada, facilitando a navegação e a compreensão da estrutura da ontologia.
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `SECRET_KEY` | chave interna | Segredo de sessão Flask |
+| `FUSEKI_USER` | `admin` | Usuário Fuseki |
+| `FUSEKI_PASSWORD` | `admin123` | Senha Fuseki |
+| `FUSEKI_QUERY_ENDPOINT` | `http://localhost:3030/BIM_Knowledge_Base/query` | Endpoint SPARQL |
+| `FUSEKI_GSP_ENDPOINT` | `http://localhost:3030/BIM_Knowledge_Base/data` | Graph Store Protocol |
+| `OLLAMA_API_URL` | `http://localhost:11434/api/chat` | API Ollama |
 
-________________________________________________________________________________________________
+---
 
-Resumo e Próximos Passos Recomendados
-O projeto está num excelente ponto. As funcionalidades essenciais estão a funcionar e a base está sólida. Os próximos passos deveriam focar-se em refinar a experiência do utilizador e em adicionar mais valor analítico.
+## Regras SHACL e Severidades
 
-Melhorar a Visualização do Grafo:
+As regras em `data/ifc-ontology.ttl` usam prefixos de severidade nas mensagens:
 
-Permitir que o utilizador expanda os nós do grafo (clicar num nó para ver as suas próprias relações).
+| Prefixo | Cor | Comportamento |
+|---|---|---|
+| `CRITICO:` | Vermelho | Bloqueia conformidade, consulta LLM para sugestão |
+| `AVISO:` | Laranja | Inconsistência a revisar, sem consulta LLM |
+| `INFO:` | Azul | Sugestão de boas práticas |
 
-Adicionar mais cores e ícones para diferentes tipos de elementos (paredes, portas, etc.).
+Regras implementadas:
 
-Expandir o Conhecimento do Chatbot:
-
-Treinar o modelo de NLU com mais exemplos de perguntas para o tornar mais robusto.
-
-Ensinar o chatbot a responder a perguntas mais complexas que envolvam mais do que uma relação (ex: "Quais os materiais das paredes do primeiro andar?").
-
-Aprofundar a Validação:
-
-Criar um ficheiro de regras SHACL mais extenso e detalhado, com validações mais complexas e específicas do domínio da construção.
-
-1. Melhorias no Módulo de Validação
-O motor de validação é poderoso, mas pode ser ainda mais preciso e informativo.
-
-Regras SHACL Mais Abrangentes: As regras atuais são um ótimo começo. O próximo passo seria expandir o ficheiro data/ifc-ontology.ttl com validações mais específicas e complexas, como:
-
-Validação Quantitativa: Verificar se valores numéricos estão dentro de um intervalo esperado (ex: "a espessura de uma parede de exterior deve ser entre 20cm e 40cm").
-
-Regras de Conformidade com Normas: Adicionar regras que verifiquem a conformidade com normas específicas da construção (ex: normas de acessibilidade, segurança contra incêndio, etc.).
-
-Consistência de Materiais: Garantir que elementos do mesmo tipo (ex: todas as IfcDoor do tipo "Porta Corta-Fogo") usem os materiais corretos.
-
-Níveis de Severidade no Relatório: Em vez de apenas "Conflito", o relatório de validação poderia classificar os problemas em diferentes níveis, como:
-
-🔴 Crítico: Erros que comprometem a integridade do modelo (ex: uma porta sem parede).
-
-🟡 Aviso: Inconsistências que devem ser revistas, mas não bloqueiam o fluxo (ex: um espaço sem nome).
-
-🔵 Informativo: Sugestões de boas práticas.
-Isto ajudaria o utilizador a priorizar as correções.
-
-2. Evolução do Chatbot e da Consulta Semântica
-O chatbot funciona bem para perguntas diretas. O próximo nível é torná-lo um verdadeiro assistente de análise.
-
-Perguntas Complexas (Multi-salto): Atualmente, o chatbot responde a perguntas sobre um único elemento. A evolução seria permitir perguntas que cruzam informações, como:
-
-"Liste todas as portas nas paredes do primeiro andar."
-
-"Quais os materiais de todos os elementos contidos no '00 groundfloor'?"
-
-Isto exigiria a construção de consultas SPARQL mais complexas no backend.
-
-Memória de Contexto: Dar ao chatbot uma "memória" de curto prazo. Se o utilizador pergunta "Qual o material da parede-01?", a pergunta seguinte "E a sua espessura?" deveria ser entendida no contexto da "parede-01", sem que o utilizador precise de a repetir.
-
-Integração Bidirecional com o Grafo: Tornar a interação mais dinâmica:
-
-Grafo -> Chat: Clicar num nó do grafo (ex: no nó stone_sand-lime) poderia automaticamente fazer uma pergunta ao chatbot, como "Quais os elementos que usam o material 'stone_sand-lime'?".
-
-3. Melhorias na Interface e Experiência do Utilizador (UI/UX)
-A maior evolução para o utilizador seria ver o modelo.
-
-Visualização 3D do Modelo: Esta seria a melhoria de maior impacto. Integrar um visualizador 3D de ficheiros .ifc (usando bibliotecas JavaScript como three.js com um loader de IFC, ou web-ifc-viewer). Isto permitiria:
-
-Destacar Elementos: Quando o utilizador consulta um elemento no chatbot ou quando um conflito é reportado, o elemento correspondente seria destacado a vermelho no modelo 3D.
-
-Navegação Visual: Clicar num elemento no modelo 3D poderia abrir as suas informações no painel de consulta.
-
-Relatórios Exportáveis: Adicionar um botão para exportar o Relatório de Validação para formatos como PDF ou CSV, facilitando a partilha com outras equipas.
-
-4. Arquitetura e Performance
-À medida que o projeto cresce, a arquitetura precisa de acompanhar.
-
-Processamento Assíncrono para Ficheiros Grandes: A validação de um ficheiro .ifc grande pode demorar vários minutos. Atualmente, o utilizador tem de esperar com o navegador aberto. A solução ideal seria:
-
-O utilizador carrega o ficheiro.
-
-A tarefa de validação é enviada para uma fila de processamento em segundo plano (usando ferramentas como Celery com Redis ou RabbitMQ).
-
-O utilizador pode fechar o navegador e é notificado (ex: por email ou numa dashboard) quando o relatório estiver pronto.
-
-Gestão de Múltiplos Projetos: A aplicação atual lida com um ficheiro de cada vez. Uma evolução natural seria adicionar um sistema de utilizadores e uma dashboard onde cada utilizador pudesse gerir e consultar os seus diferentes projetos carregados.
-
+| Regra | Alvo | Severidade |
+|---|---|---|
+| WallContainmentRule | IfcWall deve ter exatamente 1 ContainedInStructure | CRITICO |
+| DoorInstallationRule | IfcDoor deve ter FillsVoids apontando para IfcWall | AVISO |
+| SlabContainmentRule | IfcSlab deve estar contida em IfcBuilding | AVISO |
+| ValidRelationRule | RelatingSpace deve ser IfcSpace | INFO |
