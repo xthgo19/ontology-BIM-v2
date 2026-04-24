@@ -6,6 +6,7 @@
     <title>Assistente e Validador BIM Unificado</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
         body { font-family: 'Inter', sans-serif; }
         #graph-container { width: 100%; height: 500px; border: 1px solid #e2e8f0; background-color: #f8fafc; border-radius: 0.5rem; }
@@ -67,14 +68,35 @@
                     </details>
                 </div>
                 <div class="bg-white p-6 rounded-xl shadow-lg">
-                    <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-2xl font-semibold text-gray-800">Visualização do Grafo</h2>
-                        <div>
+                    <div class="flex flex-wrap items-center gap-3 mb-4">
+                        <div class="flex bg-gray-100 rounded-lg p-1">
+                            <button id="tab-graph" onclick="switchTab('graph')" class="px-4 py-1.5 rounded-md text-sm font-semibold bg-white text-gray-800 shadow transition-all">Grafo</button>
+                            <button id="tab-3d" onclick="switchTab('3d')" class="px-4 py-1.5 rounded-md text-sm font-semibold text-gray-500 hover:text-gray-700 transition-all">Visualizador 3D</button>
+                        </div>
+                        <div id="graph-controls" class="flex gap-2 ml-auto">
                             <button id="full-graph-btn" class="text-sm bg-blue-100 hover:bg-blue-200 text-blue-800 font-semibold px-3 py-1 rounded-lg">Ver Grafo Completo</button>
-                            <button id="reset-btn" class="text-sm bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded-lg ml-2">Resetar</button>
+                            <button id="reset-btn" class="text-sm bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded-lg">Resetar</button>
                         </div>
                     </div>
-                    <div id="graph-container"></div>
+                    <!-- Aba Grafo -->
+                    <div id="view-graph">
+                        <div id="graph-container"></div>
+                    </div>
+                    <!-- Aba 3D -->
+                    <div id="view-3d" class="hidden">
+                        <div id="viewer3d-container" style="width:100%;height:500px;background:#0f0f1a;border-radius:0.5rem;position:relative;overflow:hidden;">
+                            <div id="viewer3d-placeholder" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:0.875rem;">
+                                Carregue um modelo IFC para ver a visualização 3D.
+                            </div>
+                        </div>
+                        <div id="viewer3d-info" class="mt-2 text-xs text-gray-500 font-mono min-h-[1.25rem]"></div>
+                        <div class="mt-2 flex flex-wrap gap-3 text-xs text-gray-400">
+                            <span><span class="inline-block w-3 h-3 rounded-sm mr-1" style="background:#8B7355"></span>Parede</span>
+                            <span><span class="inline-block w-3 h-3 rounded-sm mr-1" style="background:#4a90d9"></span>Porta</span>
+                            <span><span class="inline-block w-3 h-3 rounded-sm mr-1" style="background:#a0a0b0"></span>Laje</span>
+                            <span><span class="inline-block w-3 h-3 rounded-sm mr-1" style="background:#e74c3c"></span>Coluna</span>
+                        </div>
+                    </div>
                 </div>
             </section>
         </div>
@@ -356,6 +378,177 @@
             userInput.value = `Qual a relação '${relation}' para o objeto '${object}'?`;
             userInput.focus();
         };
+
+        // ---------- TAB SWITCHING ----------
+        let viewer3dInitialized = false;
+
+        function switchTab(tab) {
+            const viewGraph = document.getElementById('view-graph');
+            const view3d    = document.getElementById('view-3d');
+            const tabGraph  = document.getElementById('tab-graph');
+            const tab3d     = document.getElementById('tab-3d');
+            const graphCtrl = document.getElementById('graph-controls');
+
+            if (tab === 'graph') {
+                viewGraph.classList.remove('hidden');
+                view3d.classList.add('hidden');
+                tabGraph.classList.add('bg-white', 'text-gray-800', 'shadow');
+                tabGraph.classList.remove('text-gray-500');
+                tab3d.classList.remove('bg-white', 'text-gray-800', 'shadow');
+                tab3d.classList.add('text-gray-500');
+                graphCtrl.classList.remove('hidden');
+            } else {
+                viewGraph.classList.add('hidden');
+                view3d.classList.remove('hidden');
+                tabGraph.classList.remove('bg-white', 'text-gray-800', 'shadow');
+                tabGraph.classList.add('text-gray-500');
+                tab3d.classList.add('bg-white', 'text-gray-800', 'shadow');
+                tab3d.classList.remove('text-gray-500');
+                graphCtrl.classList.add('hidden');
+                if (!viewer3dInitialized && model3dData.length > 0) {
+                    init3DViewer(model3dData);
+                    viewer3dInitialized = true;
+                }
+            }
+        }
+
+        // ---------- 3D VIEWER ----------
+        function init3DViewer(entities) {
+            const container = document.getElementById('viewer3d-container');
+            const placeholder = document.getElementById('viewer3d-placeholder');
+            const infoDiv = document.getElementById('viewer3d-info');
+
+            if (!entities || entities.length === 0) return;
+            if (placeholder) placeholder.style.display = 'none';
+
+            // Scene & renderer
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f0f1a);
+            scene.fog = new THREE.FogExp2(0x0f0f1a, 0.008);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            // Camera
+            const camera = new THREE.PerspectiveCamera(55, container.clientWidth / container.clientHeight, 0.1, 500);
+            camera.position.set(20, 18, 20);
+            camera.lookAt(0, 0, 0);
+
+            // Lights
+            scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight.position.set(30, 50, 20);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+            scene.add(new THREE.HemisphereLight(0x334466, 0x112233, 0.3));
+
+            // Grid
+            scene.add(new THREE.GridHelper(80, 40, 0x334466, 0x223355));
+
+            // Entity config
+            const E_COLOR = { IfcWall: 0x8B7355, IfcDoor: 0x4a90d9, IfcSlab: 0xa0a0b0, IfcColumn: 0xe74c3c };
+            const E_SIZE  = { IfcWall: [4,2.5,0.25], IfcDoor: [1,2.1,0.1], IfcSlab: [4,0.25,4], IfcColumn: [0.3,3,0.3] };
+            const E_YOF   = { IfcWall: 1.25, IfcDoor: 1.05, IfcSlab: 0.125, IfcColumn: 1.5 };
+
+            const allZero = entities.every(e => e.x === 0 && e.y === 0 && e.z === 0);
+            const cols = Math.ceil(Math.sqrt(entities.length + 1));
+            const meshes = [];
+
+            entities.forEach((entity, i) => {
+                const size  = E_SIZE[entity.type] || [1,1,1];
+                const color = E_COLOR[entity.type] || 0x888888;
+                const yof   = E_YOF[entity.type] || 0.5;
+                const geo   = new THREE.BoxGeometry(...size);
+                const mat   = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.88 });
+                const mesh  = new THREE.Mesh(geo, mat);
+
+                if (allZero) {
+                    mesh.position.set(
+                        (i % cols) * 5 - (cols * 2.5),
+                        yof,
+                        Math.floor(i / cols) * 5 - (cols * 2.5)
+                    );
+                } else {
+                    // IFC coords em mm → m; IFC Z é vertical (Three.js Y)
+                    mesh.position.set(entity.x / 1000, entity.z / 1000 + yof, entity.y / 1000);
+                }
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                mesh.userData = entity;
+                scene.add(mesh);
+                meshes.push(mesh);
+            });
+
+            // Orbit controls simples via esféricas
+            let spherical = { r: 30, theta: Math.PI / 4, phi: Math.PI / 3.5 };
+            let isDragging = false, prevX = 0, prevY = 0;
+
+            function updateCamera() {
+                camera.position.set(
+                    spherical.r * Math.sin(spherical.phi) * Math.sin(spherical.theta),
+                    spherical.r * Math.cos(spherical.phi),
+                    spherical.r * Math.sin(spherical.phi) * Math.cos(spherical.theta)
+                );
+                camera.lookAt(0, 0, 0);
+            }
+            updateCamera();
+
+            renderer.domElement.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+            renderer.domElement.addEventListener('mouseup',   () => { isDragging = false; });
+            renderer.domElement.addEventListener('mouseleave',() => { isDragging = false; });
+            renderer.domElement.addEventListener('mousemove', e => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevX, dy = e.clientY - prevY;
+                spherical.theta -= dx * 0.008;
+                spherical.phi = Math.max(0.15, Math.min(Math.PI - 0.15, spherical.phi - dy * 0.008));
+                prevX = e.clientX; prevY = e.clientY;
+                updateCamera();
+            });
+            renderer.domElement.addEventListener('wheel', e => {
+                spherical.r = Math.max(3, Math.min(250, spherical.r + e.deltaY * 0.04));
+                updateCamera();
+                e.preventDefault();
+            }, { passive: false });
+            renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+            // Seleção por duplo clique
+            const raycaster = new THREE.Raycaster();
+            const mouse = new THREE.Vector2();
+            let selectedMesh = null;
+
+            renderer.domElement.addEventListener('dblclick', e => {
+                const rect = renderer.domElement.getBoundingClientRect();
+                mouse.x =  ((e.clientX - rect.left) / rect.width)  * 2 - 1;
+                mouse.y = -((e.clientY - rect.top)  / rect.height) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+                const hits = raycaster.intersectObjects(meshes);
+                if (hits.length > 0) {
+                    if (selectedMesh) selectedMesh.material.emissive.setHex(0x000000);
+                    selectedMesh = hits[0].object;
+                    selectedMesh.material.emissive.setHex(0x444444);
+                    const en = selectedMesh.userData;
+                    infoDiv.textContent = `Selecionado: [${en.type}] ${en.name}  (GlobalId: ${en.id})`;
+                }
+            });
+
+            // Resize
+            const resizeObs = new ResizeObserver(() => {
+                const w = container.clientWidth, h = container.clientHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            });
+            resizeObs.observe(container);
+
+            // Loop
+            (function animate() {
+                requestAnimationFrame(animate);
+                renderer.render(scene, camera);
+            })();
+        }
 
         sendBtn.addEventListener('click', sendMessage);
         userInput.addEventListener('keypress', (e) => e.key === 'Enter' && sendMessage());
