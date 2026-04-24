@@ -8,7 +8,9 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 [![License](https://img.shields.io/badge/License-MIT-22C55E)](LICENSE)
 
-Sistema web para **validação semântica, consulta inteligente e visualização 3D** de modelos BIM no formato IFC. Combina ontologias SHACL, grafos de conhecimento RDF, IA generativa local e renderização 3D no browser.
+> Projeto individual desenvolvido por **Thiago** ([@xthgo19](https://github.com/xthgo19)) — Engenharia da Computação · UFMA, São Luís/MA.
+
+Sistema web para **validação semântica, consulta inteligente e visualização 3D** de modelos BIM no formato IFC. Desenvolvido como projeto de estudo e pesquisa, combinando ontologias SHACL, grafos de conhecimento RDF, IA generativa local e renderização 3D no browser.
 
 ---
 
@@ -228,3 +230,17 @@ Regras implementadas:
 | DoorInstallationRule | IfcDoor deve ter FillsVoids apontando para IfcWall | AVISO |
 | SlabContainmentRule | IfcSlab deve estar contida em IfcBuilding | AVISO |
 | ValidRelationRule | RelatingSpace deve ser IfcSpace | INFO |
+
+---
+
+## Autor
+
+Este é um projeto individual. Todo o código foi escrito por:
+
+| | |
+|---|---|
+| **Nome** | Thiago |
+| **GitHub** | [@xthgo19](https://github.com/xthgo19) |
+| **Curso** | Engenharia da Computação |
+| **Instituição** | Universidade Federal do Maranhão (UFMA) |
+| **Campus** | São Luís, Maranhão |
